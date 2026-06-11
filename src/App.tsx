@@ -4,7 +4,9 @@ import HomePage from '@/pages/HomePage';
 import AddPage from '@/pages/AddPage';
 import IncomePage from '@/pages/IncomePage';
 import HistoryPage from '@/pages/HistoryPage';
+import DownloadPage from '@/pages/DownloadPage';
 import BottomNav from '@/components/BottomNav';
+import InstallPrompt from '@/components/InstallPrompt';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState('home');
@@ -35,10 +37,13 @@ export default function App() {
         <IncomePage onComplete={() => handleNavigate('home')} />
       )}
       {currentPage === 'history' && <HistoryPage />}
+      {currentPage === 'download' && <DownloadPage />}
       
       {currentPage !== 'add' && currentPage !== 'income' && (
         <BottomNav currentPage={currentPage} onNavigate={handleNavigate} />
       )}
+      
+      <InstallPrompt />
     </div>
   );
 }

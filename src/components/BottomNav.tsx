@@ -1,4 +1,4 @@
-import { Home, Plus, History } from 'lucide-react';
+import { Home, Plus, History, Smartphone } from 'lucide-react';
 
 interface BottomNavProps {
   currentPage: string;
@@ -10,6 +10,7 @@ export default function BottomNav({ currentPage, onNavigate }: BottomNavProps) {
     { id: 'home', icon: Home, label: '首页' },
     { id: 'add', icon: Plus, label: '记账' },
     { id: 'history', icon: History, label: '历史' },
+    { id: 'download', icon: Smartphone, label: '下载' },
   ];
 
   return (
