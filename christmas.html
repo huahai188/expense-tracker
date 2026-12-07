@@ -138,7 +138,7 @@
     </div>
 
     <div class="hud">
-      <p class="tip" id="tip" aria-live="polite">开启摄像头，张开手掌扩散 · 握拳聚成圣诞树</p>
+      <p class="tip" id="tip" aria-live="polite">开启摄像头手势，或轻触屏幕切换扩散 / 聚树</p>
       <button class="cam-btn" id="camBtn" type="button">开启摄像头手势</button>
     </div>
 
@@ -204,6 +204,15 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setClearColor(0x000000, 0);
         app.appendChild(renderer.domElement);
+
+        /* 触摸 / 鼠标回退：轻触画面切换扩散与聚树；手势识别到手掌时优先手势 */
+        var tapScatter = 0;
+        renderer.domElement.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          if (handState.active && performance.now() - handState.lastSeen < 900) return;
+          tapScatter = tapScatter > 0.5 ? 0 : 1;
+          setTip(tapScatter > 0.5 ? '已扩散 · 再次轻触聚成圣诞树' : '已聚成圣诞树 · 轻触可扩散');
+        });
 
         /* 发光粒子贴图：中性白色，避免染色，让每颗粒子的随机颜色真实呈现 */
         function makeGlowTexture() {
@@ -484,7 +493,7 @@
             camBtn.disabled = false;
             camBtn.textContent = '重试开启摄像头';
             camWrap.classList.remove('show');
-            setTip('摄像头开启失败：请允许摄像头权限（需 HTTPS 或 localhost）');
+            setTip('摄像头开启失败 · 可轻触屏幕切换扩散 / 聚树');
           });
         }
 
@@ -522,9 +531,14 @@
         function animate() {
           var delta = Math.min(clock.getDelta(), 0.05);
 
-          if (handState.active && performance.now() - handState.lastSeen > 900) {
-            targetScatter *= Math.max(0, 1 - delta * 1.6);
-            setTip('未检测到手 · 请把手掌对准镜头');
+          var now = performance.now();
+          var handRecent = handState.active && now - handState.lastSeen < 900;
+
+          if (handRecent) {
+            /* 手势识别期间，目标由 onHandResults 设置 */
+          } else {
+            targetScatter = tapScatter;
+            if (handState.active) setTip('未检测到手 · 轻触屏幕也可切换');
           }
 
           scatterAmount += (targetScatter - scatterAmount) * Math.min(1, delta * 3.5);
