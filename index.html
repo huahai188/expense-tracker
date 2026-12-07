@@ -498,48 +498,6 @@
         scene.add(snow);
         seedSnow();
 
-        /* ---------- 礼盒文字：程茜姐 圣诞快乐 ---------- */
-        function makeGiftTextTexture() {
-          var canvas = document.createElement('canvas');
-          canvas.width = 1024;
-          canvas.height = 512;
-          var ctx = canvas.getContext('2d');
-          ctx.clearRect(0, 0, 1024, 512);
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-
-          var grad = ctx.createLinearGradient(0, 90, 0, 400);
-          grad.addColorStop(0, '#fffbe8');
-          grad.addColorStop(0.45, '#ffdd7a');
-          grad.addColorStop(1, '#e2a316');
-          ctx.fillStyle = grad;
-          ctx.shadowColor = 'rgba(255, 196, 64, 0.85)';
-          ctx.shadowBlur = 26;
-
-          ctx.font = 'bold 140px "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif';
-          ctx.fillText('程茜姐', 512, 172);
-          ctx.font = 'bold 118px "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif';
-          ctx.fillText('圣诞快乐', 512, 344);
-
-          var tex = new THREE.CanvasTexture(canvas);
-          tex.anisotropy = 4;
-          return tex;
-        }
-
-        var giftText = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.2, 2.1),
-          new THREE.MeshBasicMaterial({
-            map: makeGiftTextTexture(),
-            transparent: true,
-            opacity: 0,
-            depthWrite: false,
-            depthTest: false
-          })
-        );
-        giftText.position.set(0, 0.12, giftHZ + 0.1);
-        giftText.visible = false;
-        cone.add(giftText);
-
         /* ---------- 粒子形态：圣诞树 <-> 扩散 ---------- */
         var scatterAmount = 0;
         var targetScatter = 0;
@@ -832,10 +790,6 @@
           } else {
             cone.rotation.y += delta * CONFIG.rotateSpeed * Math.max(0, 1 - scatterAmount * 3);
           }
-
-          /* 礼盒文字随扩散淡入，聚树时隐藏 */
-          giftText.material.opacity = scatterAmount;
-          giftText.visible = scatterAmount > 0.02;
 
           /* 雪花持续下落并轻微左右飘动，落出视野后回到顶部 */
           var snowArr = snowGeometry.attributes.position.array;
