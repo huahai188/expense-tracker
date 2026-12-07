@@ -171,7 +171,8 @@
           height: 7.4,
           radius: 2.75,
           rotateSpeed: 0.3,
-          size: 0.085
+          size: 0.085,
+          snow: 700
         };
 
         var app = document.getElementById('app');
@@ -300,6 +301,8 @@
         });
 
         var cone = new THREE.Points(geometry, material);
+        /* 圣诞树置于三维空间原点（场景中心），并以此为中心旋转 */
+        cone.position.set(0, 0, 0);
         scene.add(cone);
 
         /* 全屏粒子移动的可视边界（世界坐标，z = 0 平面） */
@@ -330,11 +333,50 @@
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
           renderer.setSize(width, h);
           fitCamera();
+          if (snowGeometry) seedSnow();
         }
 
         resize();
         window.addEventListener('resize', resize);
         window.addEventListener('orientationchange', resize);
+
+        /* ---------- 三维雪花 ---------- */
+        var snowCount = CONFIG.snow;
+        var snowPositions = new Float32Array(snowCount * 3);
+        var snowSpeed = new Float32Array(snowCount);
+        var snowPhase = new Float32Array(snowCount);
+        var snowGeometry;
+
+        function seedSnow() {
+          for (var s = 0; s < snowCount; s++) {
+            var s3 = s * 3;
+            snowPositions[s3] = (Math.random() * 2 - 1) * boundsX * 1.06;
+            snowPositions[s3 + 1] = (Math.random() * 2 - 1) * boundsY;
+            snowPositions[s3 + 2] = Math.random() * 8 - 6;
+            snowSpeed[s] = 0.45 + Math.random() * 0.75;
+            snowPhase[s] = Math.random() * Math.PI * 2;
+          }
+          snowGeometry.attributes.position.needsUpdate = true;
+        }
+
+        snowGeometry = new THREE.BufferGeometry();
+        snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+        var snow = new THREE.Points(
+          snowGeometry,
+          new THREE.PointsMaterial({
+            size: 0.1,
+            map: makeGlowTexture(),
+            color: 0xeaf8ff,
+            transparent: true,
+            opacity: 0.8,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            sizeAttenuation: true
+          })
+        );
+        snow.frustumCulled = false;
+        scene.add(snow);
+        seedSnow();
 
         /* ---------- 粒子形态：圣诞树 <-> 扩散 ---------- */
         var scatterAmount = 0;
@@ -605,6 +647,22 @@
           }
 
           cone.rotation.y += delta * CONFIG.rotateSpeed * (1 - scatterAmount);
+
+          /* 雪花持续下落并轻微左右飘动，落出视野后回到顶部 */
+          var snowArr = snowGeometry.attributes.position.array;
+          var tSec = now / 1000;
+          for (var s = 0; s < snowCount; s++) {
+            var s3 = s * 3;
+            snowArr[s3 + 1] -= snowSpeed[s] * delta;
+            snowArr[s3] += Math.sin(tSec * 0.8 + snowPhase[s]) * 0.25 * delta;
+            if (snowArr[s3 + 1] < -boundsY - 0.6) {
+              snowArr[s3 + 1] = boundsY + 0.6;
+              snowArr[s3] = (Math.random() * 2 - 1) * boundsX * 1.06;
+              snowArr[s3 + 2] = Math.random() * 8 - 6;
+            }
+          }
+          snowGeometry.attributes.position.needsUpdate = true;
+
           renderer.render(scene, camera);
           requestAnimationFrame(animate);
         }
