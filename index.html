@@ -432,7 +432,7 @@
         /* 自适应取景：竖屏时拉远相机，保证圆锥完整可见 */
         function fitCamera() {
           var vFov = (camera.fov * Math.PI) / 180;
-          var halfHeight = height / 2 + 0.6;
+          var halfHeight = height / 2 + 1.0;
           var halfWidth = radius + 0.6;
           var distHeight = halfHeight / Math.tan(vFov / 2);
           var distWidth = halfWidth / (Math.tan(vFov / 2) * camera.aspect);
@@ -497,6 +497,109 @@
         snow.frustumCulled = false;
         scene.add(snow);
         seedSnow();
+
+        /* ---------- 树顶粒子星星 & 礼盒上方粒子文字 ---------- */
+        function sampleMaskPoints(draw, width, height, step) {
+          var canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          var ctx = canvas.getContext('2d');
+          draw(ctx);
+          var data = ctx.getImageData(0, 0, width, height).data;
+          var pts = [];
+          for (var y = 0; y < height; y += step) {
+            for (var x = 0; x < width; x += step) {
+              if (data[(y * width + x) * 4 + 3] > 128) {
+                pts.push([x / width, y / height]);
+              }
+            }
+          }
+          return pts;
+        }
+
+        function makeParticleShape(source, amount, size, colorFn) {
+          var shapePositions = new Float32Array(amount * 3);
+          var shapeColors = new Float32Array(amount * 3);
+          var color = new THREE.Color();
+          for (var k = 0; k < amount; k++) {
+            var p = source[(Math.random() * source.length) | 0];
+            var k3 = k * 3;
+            shapePositions[k3] = p[0];
+            shapePositions[k3 + 1] = p[1];
+            shapePositions[k3 + 2] = p[2];
+            colorFn(color);
+            shapeColors[k3] = color.r;
+            shapeColors[k3 + 1] = color.g;
+            shapeColors[k3 + 2] = color.b;
+          }
+          var shapeGeo = new THREE.BufferGeometry();
+          shapeGeo.setAttribute('position', new THREE.BufferAttribute(shapePositions, 3));
+          shapeGeo.setAttribute('color', new THREE.BufferAttribute(shapeColors, 3));
+          var shape = new THREE.Points(
+            shapeGeo,
+            new THREE.PointsMaterial({
+              size: size,
+              map: makeGlowTexture(),
+              vertexColors: true,
+              transparent: true,
+              opacity: 1,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending,
+              sizeAttenuation: true
+            })
+          );
+          shape.frustumCulled = false;
+          return shape;
+        }
+
+        /* 树顶五角星：粒子填充星形，位于树尖正上方 */
+        var starMask = sampleMaskPoints(function (ctx) {
+          ctx.beginPath();
+          for (var k = 0; k < 10; k++) {
+            var rr = k % 2 === 0 ? 112 : 48;
+            var aa = -Math.PI / 2 + (k * Math.PI) / 5;
+            var px = 128 + Math.cos(aa) * rr;
+            var py = 128 + Math.sin(aa) * rr;
+            if (k === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#fff';
+          ctx.fill();
+        }, 256, 256, 3);
+
+        for (var si = 0; si < starMask.length; si++) {
+          starMask[si][0] = (starMask[si][0] - 0.5) * 0.95;
+          starMask[si][1] = (0.5 - starMask[si][1]) * 0.95 + height / 2 + 0.35;
+          starMask[si][2] = (Math.random() * 2 - 1) * 0.06;
+        }
+
+        var starPoints = makeParticleShape(starMask, 340, 0.105, function (c) {
+          c.setHSL(0.12, 0.9, 0.7 + Math.random() * 0.18);
+        });
+        scene.add(starPoints);
+
+        /* 礼盒上方的「圣诞快乐」粒子文字 */
+        var textMask = sampleMaskPoints(function (ctx) {
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'bold 190px "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif';
+          ctx.fillText('圣诞快乐', 512, 128);
+        }, 1024, 256, 3);
+
+        for (var ti = 0; ti < textMask.length; ti++) {
+          textMask[ti][0] = (textMask[ti][0] - 0.5) * 4.6;
+          textMask[ti][1] = (0.5 - textMask[ti][1]) * 1.35 + 3.05;
+          textMask[ti][2] = 1.3;
+        }
+
+        var giftTextPoints = makeParticleShape(textMask, 850, 0.1, function (c) {
+          c.setHSL(0.115, 0.95, 0.62 + Math.random() * 0.15);
+        });
+        giftTextPoints.material.opacity = 0;
+        giftTextPoints.visible = false;
+        scene.add(giftTextPoints);
 
         /* ---------- 粒子形态：圣诞树 <-> 扩散 ---------- */
         var scatterAmount = 0;
@@ -790,6 +893,15 @@
           } else {
             cone.rotation.y += delta * CONFIG.rotateSpeed * Math.max(0, 1 - scatterAmount * 3);
           }
+
+          /* 树顶粒子星星：聚树时闪烁，扩散时淡出 */
+          var starAlpha = Math.max(0, 1 - scatterAmount * 2.2);
+          starPoints.material.opacity = starAlpha * (0.82 + 0.18 * Math.sin(now / 260));
+          starPoints.visible = starAlpha > 0.01;
+
+          /* 礼盒上方的粒子文字：扩散时淡入 */
+          giftTextPoints.material.opacity = scatterAmount;
+          giftTextPoints.visible = scatterAmount > 0.02;
 
           /* 雪花持续下落并轻微左右飘动，落出视野后回到顶部 */
           var snowArr = snowGeometry.attributes.position.array;
