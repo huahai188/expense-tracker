@@ -55,6 +55,13 @@
         pointer-events: none;
       }
 
+      .hud-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px;
+      }
+
       .tip {
         font: 12px/1.6 -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
         letter-spacing: 0.1em;
@@ -132,7 +139,10 @@
 
     <div class="hud">
       <p class="tip" id="tip" aria-live="polite">开启摄像头手势，或轻触屏幕切换扩散 / 聚树</p>
-      <button class="cam-btn" id="camBtn" type="button">开启摄像头手势</button>
+      <div class="hud-row">
+        <button class="cam-btn" id="musicBtn" type="button">♪ 播放音乐</button>
+        <button class="cam-btn" id="camBtn" type="button">开启摄像头手势</button>
+      </div>
     </div>
 
     <div class="fail" id="fail">Three.js 加载失败，请检查网络后刷新</div>
@@ -179,6 +189,7 @@
         var app = document.getElementById('app');
         var tipEl = document.getElementById('tip');
         var camBtn = document.getElementById('camBtn');
+        var musicBtn = document.getElementById('musicBtn');
         var videoEl = document.getElementById('cam');
 
         var scene = new THREE.Scene();
@@ -831,6 +842,97 @@
               setTip('手势库加载失败，请检查网络后重试');
             }
           );
+        });
+
+        /* ---------- 背景音乐：Web Audio 合成《铃儿响叮当》 ---------- */
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        var audioCtx = null;
+        var musicMaster = null;
+        var musicTimer = null;
+        var musicOn = false;
+        var nextNoteTime = 0;
+        var noteIndex = 0;
+        var MUSIC_BEAT = 0.44;
+        var E4 = 329.63;
+        var D4 = 293.66;
+        var C4 = 261.63;
+        var F4 = 349.23;
+        var G4 = 392.0;
+        var melody = [
+          [E4, 1], [E4, 1], [E4, 1], [E4, 1], [E4, 1], [E4, 1],
+          [E4, 1], [G4, 1], [C4, 1], [D4, 1], [E4, 2],
+          [F4, 1], [F4, 1], [F4, 1], [F4, 1], [F4, 1], [E4, 1], [E4, 1], [E4, 1],
+          [E4, 1], [D4, 1], [D4, 1], [E4, 1], [D4, 2], [G4, 2],
+          [E4, 1], [E4, 1], [E4, 1], [E4, 1], [E4, 1], [E4, 1],
+          [E4, 1], [G4, 1], [C4, 1], [D4, 1], [E4, 2],
+          [F4, 1], [F4, 1], [F4, 1], [F4, 1], [F4, 1], [E4, 1], [E4, 1], [E4, 1],
+          [G4, 1], [G4, 1], [F4, 1], [D4, 1], [C4, 2]
+        ];
+
+        function scheduleNote(freq, time, dur) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, time);
+          gain.gain.exponentialRampToValueAtTime(0.55, time + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.12, dur * 0.9));
+          osc.connect(gain);
+          gain.connect(musicMaster);
+          osc.start(time);
+          osc.stop(time + dur + 0.08);
+        }
+
+        function scheduleMusic() {
+          if (!audioCtx) return;
+          if (nextNoteTime < audioCtx.currentTime - 0.25) {
+            nextNoteTime = audioCtx.currentTime + 0.06;
+          }
+          while (nextNoteTime < audioCtx.currentTime + 0.5) {
+            var note = melody[noteIndex % melody.length];
+            var dur = note[1] * MUSIC_BEAT;
+            scheduleNote(note[0], nextNoteTime, dur);
+            nextNoteTime += dur;
+            noteIndex++;
+          }
+        }
+
+        function startMusic() {
+          if (!AudioCtx) return;
+          if (!audioCtx) {
+            audioCtx = new AudioCtx();
+            musicMaster = audioCtx.createGain();
+            musicMaster.gain.value = 0.16;
+            musicMaster.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          noteIndex = 0;
+          nextNoteTime = audioCtx.currentTime + 0.12;
+          scheduleMusic();
+          musicTimer = setInterval(scheduleMusic, 150);
+          musicOn = true;
+          musicBtn.textContent = '♪ 暂停音乐';
+          setTip('音乐已开启 · 轻触音乐按钮可暂停');
+        }
+
+        function stopMusic() {
+          if (musicTimer) {
+            clearInterval(musicTimer);
+            musicTimer = null;
+          }
+          if (audioCtx) {
+            try { audioCtx.close(); } catch (err) {}
+            audioCtx = null;
+            musicMaster = null;
+          }
+          musicOn = false;
+          musicBtn.textContent = '♪ 播放音乐';
+          setTip('音乐已暂停');
+        }
+
+        musicBtn.addEventListener('click', function () {
+          if (musicOn) stopMusic();
+          else startMusic();
         });
 
         /* ---------- 渲染循环 ---------- */
