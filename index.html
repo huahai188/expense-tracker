@@ -287,7 +287,7 @@
           screenNorm[i * 2] = Math.random() * 2 - 1;
           screenNorm[i * 2 + 1] = Math.random() * 2 - 1;
           var dir = Math.random() * Math.PI * 2;
-          var speed = 0.05 + Math.random() * 0.13;
+          var speed = 0.02 + Math.random() * 0.05;
           screenVel[i * 2] = Math.cos(dir) * speed;
           screenVel[i * 2 + 1] = Math.sin(dir) * speed;
         }
@@ -584,12 +584,17 @@
           scatterAmount += (targetScatter - scatterAmount) * Math.min(1, delta * 3.5);
           screenAmount += (targetScreen - screenAmount) * Math.min(1, delta * 3);
 
-          /* 全屏模式：粒子持续漂移，越界后从另一侧回到屏幕 */
+          /* 全屏模式：粒子随机分布于屏幕各处，缓慢漂移并缓慢转向 */
           if (screenAmount > 0.002) {
+            var driftAngle = (now / 1000) * 0.06;
+            var driftCos = Math.cos(driftAngle);
+            var driftSin = Math.sin(driftAngle);
             for (var i = 0; i < count; i++) {
               var ix = i * 2;
-              var nx = screenNorm[ix] + screenVel[ix] * delta;
-              var ny = screenNorm[ix + 1] + screenVel[ix + 1] * delta;
+              var vx = screenVel[ix];
+              var vy = screenVel[ix + 1];
+              var nx = screenNorm[ix] + (vx * driftCos - vy * driftSin) * delta;
+              var ny = screenNorm[ix + 1] + (vx * driftSin + vy * driftCos) * delta;
               if (nx > 1) nx -= 2;
               else if (nx < -1) nx += 2;
               if (ny > 1) ny -= 2;
