@@ -88,24 +88,17 @@
         opacity: 0.55;
       }
 
-      /* ---------- 摄像头预览 ---------- */
+      /* ---------- 摄像头画面（隐藏，仅供手势识别） ---------- */
       .cam-wrap {
         position: fixed;
-        top: calc(env(safe-area-inset-top, 0px) + 14px);
-        right: 14px;
-        z-index: 5;
-        display: none;
-        width: 88px;
-        height: 66px;
+        left: 0;
+        bottom: 0;
+        z-index: -1;
+        width: 2px;
+        height: 2px;
         overflow: hidden;
-        border-radius: 12px;
-        border: 1px solid rgba(120, 255, 190, 0.35);
-        box-shadow: 0 0 18px rgba(0, 255, 140, 0.18);
-        background: #041008;
-      }
-
-      .cam-wrap.show {
-        display: block;
+        opacity: 0.01;
+        pointer-events: none;
       }
 
       .cam-wrap video {
@@ -184,7 +177,6 @@
         var app = document.getElementById('app');
         var tipEl = document.getElementById('tip');
         var camBtn = document.getElementById('camBtn');
-        var camWrap = document.getElementById('camWrap');
         var videoEl = document.getElementById('cam');
 
         var scene = new THREE.Scene();
@@ -490,7 +482,6 @@
             return;
           }
 
-          camWrap.classList.add('show');
           camBtn.disabled = true;
           camBtn.textContent = '正在开启摄像头…';
           setTip('正在开启摄像头…');
@@ -531,7 +522,6 @@
           }).catch(function () {
             camBtn.disabled = false;
             camBtn.textContent = '重试开启摄像头';
-            camWrap.classList.remove('show');
             setTip('摄像头开启失败 · 可轻触屏幕切换扩散 / 聚树');
           });
         }
