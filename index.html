@@ -735,7 +735,7 @@
           var pips = [6, 10, 14, 18];
           var extended = 0;
           for (var i = 0; i < tips.length; i++) {
-            if (distance(landmarks[tips[i]], wrist) > distance(landmarks[pips[i]], wrist) * 1.08) {
+            if (distance(landmarks[tips[i]], wrist) > distance(landmarks[pips[i]], wrist) * 1.03) {
               extended++;
             }
           }
@@ -748,14 +748,14 @@
 
           handState.lastSeen = performance.now();
           var openness = computeOpenness(landmarks);
-          handState.smooth += (openness - handState.smooth) * 0.22;
+          handState.smooth += (openness - handState.smooth) * 0.35;
           var smooth = handState.smooth;
 
-          if (smooth >= 0.5) {
+          if (smooth >= 0.45) {
             targetScatter = 1;
             targetScreen = 1;
             setTip('张开手掌 · 粒子扩散漂移');
-          } else if (smooth <= 0.3) {
+          } else if (smooth <= 0.25) {
             targetScatter = 1;
             targetScreen = 1;
             setTip('握拳 · 粒子全屏流动');
@@ -784,8 +784,8 @@
           handsInstance.setOptions({
             maxNumHands: 1,
             modelComplexity: 0,
-            minDetectionConfidence: 0.55,
-            minTrackingConfidence: 0.55
+            minDetectionConfidence: 0.35,
+            minTrackingConfidence: 0.35
           });
           handsInstance.onResults(onHandResults);
 
@@ -801,8 +801,8 @@
                 handState.busy = false;
               }
             },
-            width: 320,
-            height: 240
+            width: 480,
+            height: 360
           });
 
           cam.start().then(function () {
