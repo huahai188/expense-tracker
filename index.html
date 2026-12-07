@@ -754,11 +754,11 @@
           if (smooth >= 0.5) {
             targetScatter = 1;
             targetScreen = 1;
-            setTip('张开手掌 · 粒子扩散漂移');
+            setTip('张开手掌 · 礼盒扩散漂移');
           } else if (smooth <= 0.3) {
-            targetScatter = 1;
-            targetScreen = 1;
-            setTip('握拳 · 粒子全屏流动');
+            targetScatter = 0;
+            targetScreen = 0;
+            setTip('握拳 · 收拢回圣诞树');
           } else {
             setTip('手势变化中…');
           }
@@ -808,7 +808,7 @@
           cam.start().then(function () {
             handState.active = true;
             camBtn.style.display = 'none';
-            setTip('张开手掌扩散 · 握拳全屏流动');
+            setTip('张开手掌扩散 · 握拳收树');
           }).catch(function () {
             camBtn.disabled = false;
             camBtn.textContent = '重试开启摄像头';
