@@ -467,12 +467,16 @@
           handState.lastSeen = performance.now();
           var openness = computeOpenness(landmarks);
           handState.smooth += (openness - handState.smooth) * 0.22;
-          targetScatter = Math.min(1, Math.max(0, handState.smooth));
+          var smooth = handState.smooth;
 
-          if (openness >= 0.5) {
-            setTip('张开手掌 · 粒子扩散');
-          } else if (openness <= 0.25) {
-            setTip('握拳 · 聚成圣诞树');
+          if (smooth >= 0.5) {
+            targetScatter = 1;
+            targetScreen = 1;
+            setTip('张开手掌 · 粒子扩散漂移');
+          } else if (smooth <= 0.3) {
+            targetScatter = 1;
+            targetScreen = 1;
+            setTip('握拳 · 粒子全屏流动');
           } else {
             setTip('手势变化中…');
           }
@@ -573,7 +577,7 @@
             /* 手势识别期间，目标由 onHandResults 设置 */
           } else {
             targetScatter = tapScatter;
-            targetScreen = 0;
+            targetScreen = tapScatter;
             if (handState.active) setTip('未检测到手 · 轻触屏幕也可切换');
           }
 
