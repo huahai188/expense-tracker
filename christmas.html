@@ -241,6 +241,8 @@
         var scatterPositions = new Float32Array(count * 3);
         var positions = new Float32Array(count * 3);
         var colors = new Float32Array(count * 3);
+        var screenNorm = new Float32Array(count * 2);
+        var screenVel = new Float32Array(count * 2);
         var mixed = new THREE.Color();
 
         for (var i = 0; i < count; i++) {
@@ -280,6 +282,14 @@
           colors[i3] = mixed.r;
           colors[i3 + 1] = mixed.g;
           colors[i3 + 2] = mixed.b;
+
+          /* 全屏流动：归一化位置与速度，-1..1 覆盖整个屏幕 */
+          screenNorm[i * 2] = Math.random() * 2 - 1;
+          screenNorm[i * 2 + 1] = Math.random() * 2 - 1;
+          var dir = Math.random() * Math.PI * 2;
+          var speed = 0.05 + Math.random() * 0.13;
+          screenVel[i * 2] = Math.cos(dir) * speed;
+          screenVel[i * 2 + 1] = Math.sin(dir) * speed;
         }
 
         var geometry = new THREE.BufferGeometry();
@@ -300,6 +310,10 @@
         var cone = new THREE.Points(geometry, material);
         scene.add(cone);
 
+        /* 全屏粒子移动的可视边界（世界坐标，z = 0 平面） */
+        var boundsX = 1;
+        var boundsY = 1;
+
         /* 自适应取景：竖屏时拉远相机，保证圆锥完整可见 */
         function fitCamera() {
           var vFov = (camera.fov * Math.PI) / 180;
@@ -307,8 +321,13 @@
           var halfWidth = radius + 0.6;
           var distHeight = halfHeight / Math.tan(vFov / 2);
           var distWidth = halfWidth / (Math.tan(vFov / 2) * camera.aspect);
-          camera.position.set(0, 0, Math.max(distHeight, distWidth));
+          var dist = Math.max(distHeight, distWidth);
+          camera.position.set(0, 0, dist);
           camera.lookAt(0, 0, 0);
+
+          var viewHalfHeight = Math.tan(vFov / 2) * dist;
+          boundsY = viewHalfHeight * 0.96;
+          boundsX = viewHalfHeight * camera.aspect * 0.96;
         }
 
         function resize() {
@@ -328,16 +347,32 @@
         /* ---------- 粒子形态：圣诞树 <-> 扩散 ---------- */
         var scatterAmount = 0;
         var targetScatter = 0;
-        var lastMorph = -1;
+        var screenAmount = 0;
+        var targetScreen = 0;
+        var lastScatter = -1;
+        var lastScreen = -1;
 
-        function applyMorph(amount) {
-          var eased = amount * amount * (3 - 2 * amount);
+        function applyMorph(spread, screenMix) {
+          var eased = spread * spread * (3 - 2 * spread);
+          var screenEased = screenMix * screenMix * (3 - 2 * screenMix);
           var arr = geometry.attributes.position.array;
           for (var i = 0; i < count; i++) {
             var i3 = i * 3;
-            arr[i3] = conePositions[i3] + (scatterPositions[i3] - conePositions[i3]) * eased;
-            arr[i3 + 1] = conePositions[i3 + 1] + (scatterPositions[i3 + 1] - conePositions[i3 + 1]) * eased;
-            arr[i3 + 2] = conePositions[i3 + 2] + (scatterPositions[i3 + 2] - conePositions[i3 + 2]) * eased;
+            var sx = scatterPositions[i3];
+            var sy = scatterPositions[i3 + 1];
+            var sz = scatterPositions[i3 + 2];
+
+            if (screenEased > 0.0001) {
+              var tx = screenNorm[i * 2] * boundsX;
+              var ty = screenNorm[i * 2 + 1] * boundsY;
+              sx += (tx - sx) * screenEased;
+              sy += (ty - sy) * screenEased;
+              sz += (0 - sz) * screenEased;
+            }
+
+            arr[i3] = conePositions[i3] + (sx - conePositions[i3]) * eased;
+            arr[i3 + 1] = conePositions[i3 + 1] + (sy - conePositions[i3 + 1]) * eased;
+            arr[i3 + 2] = conePositions[i3 + 2] + (sz - conePositions[i3 + 2]) * eased;
           }
           geometry.attributes.position.needsUpdate = true;
         }
@@ -488,7 +523,7 @@
           cam.start().then(function () {
             handState.active = true;
             camBtn.style.display = 'none';
-            setTip('张开手掌扩散 · 握拳聚成圣诞树');
+            setTip('张开手掌扩散 · 握拳全屏流动');
           }).catch(function () {
             camBtn.disabled = false;
             camBtn.textContent = '重试开启摄像头';
@@ -538,13 +573,36 @@
             /* 手势识别期间，目标由 onHandResults 设置 */
           } else {
             targetScatter = tapScatter;
+            targetScreen = 0;
             if (handState.active) setTip('未检测到手 · 轻触屏幕也可切换');
           }
 
           scatterAmount += (targetScatter - scatterAmount) * Math.min(1, delta * 3.5);
-          if (Math.abs(scatterAmount - lastMorph) > 0.0008) {
-            applyMorph(scatterAmount);
-            lastMorph = scatterAmount;
+          screenAmount += (targetScreen - screenAmount) * Math.min(1, delta * 3);
+
+          /* 全屏模式：粒子持续漂移，越界后从另一侧回到屏幕 */
+          if (screenAmount > 0.002) {
+            for (var i = 0; i < count; i++) {
+              var ix = i * 2;
+              var nx = screenNorm[ix] + screenVel[ix] * delta;
+              var ny = screenNorm[ix + 1] + screenVel[ix + 1] * delta;
+              if (nx > 1) nx -= 2;
+              else if (nx < -1) nx += 2;
+              if (ny > 1) ny -= 2;
+              else if (ny < -1) ny += 2;
+              screenNorm[ix] = nx;
+              screenNorm[ix + 1] = ny;
+            }
+          }
+
+          if (
+            screenAmount > 0.002 ||
+            Math.abs(scatterAmount - lastScatter) > 0.0008 ||
+            Math.abs(screenAmount - lastScreen) > 0.0008
+          ) {
+            applyMorph(scatterAmount, screenAmount);
+            lastScatter = scatterAmount;
+            lastScreen = screenAmount;
           }
 
           cone.rotation.y += delta * CONFIG.rotateSpeed * (1 - scatterAmount);
